@@ -53,7 +53,8 @@ body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,-app
 table.grid{border-collapse:collapse;width:100%;min-width:820px;font-size:12.5px;}
 table.grid th{background:var(--ink);color:#fff;padding:6px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.02em;text-align:center;}
 table.grid td{border-bottom:1px solid var(--line);padding:4px;text-align:center;}
-table.grid td.day{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--ink-soft);width:34px;}
+table.grid td.day{font-family:'IBM Plex Mono',monospace;font-weight:600;color:var(--green-800);width:34px;cursor:pointer;user-select:none;background:var(--green-100);border-right:1px solid var(--line);}
+table.grid td.day:active{background:var(--green);color:#fff;}
 .chip{width:28px;height:28px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:var(--line-strong);}
 .chip.on{background:var(--green-100);border-color:var(--green);color:var(--green);}
 .checkedby-input{width:90px;font-family:'Dancing Script',cursive;font-size:16px;font-weight:600;color:var(--green-800);border:1px solid var(--line);border-radius:5px;padding:3px 6px;text-align:center;}
@@ -142,6 +143,7 @@ html,body{
       <table class="grid" id="gridTable"></table>
     </div>
 
+    <div class="footer-note" style="margin-bottom:0;"><b>Tip:</b> tap the <b>date number</b> to tick everything for that day, then type your name. You can still tick item by item.</div>
     <div class="footer-note">
       Remark: Checking time : Morning<br>
       Please (✓) when done checking / cleaning activities.
@@ -191,7 +193,7 @@ const ITEMS = [
   {k:'tissue', l:'Tissue'}, {k:'door', l:'Door'}, {k:'dustbin', l:'Dustbin'}
 ];
 
-function currentMonthKey(){ return new Date().toISOString().slice(0,7); }
+function currentMonthKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 
 function blankDays(monthKey){
   // Always 31 rows, matching the paper form's fixed template — it's a
@@ -444,6 +446,28 @@ el('monthInput').addEventListener('change', e=>{
 });
 
 el('gridTable').addEventListener('click', e=>{
+  const dayCell = e.target.closest('td.day');
+  if(dayCell && loadOk){
+    const idx = +dayCell.parentElement.rowIndex - 2;   // 2 header rows
+    const row = state.days[idx];
+    if(!row) return;
+    const allOn = ITEMS.every(it=> row[it.k]);
+    if(allOn){
+      if(!confirm('Untick ALL items for day ' + row.day + '?')) return;
+      ITEMS.forEach(it=> row[it.k] = false);
+    } else {
+      ITEMS.forEach(it=> row[it.k] = true);
+    }
+    dirtyDays.add(idx);
+    dirty = true; setStatus('Unsaved','unsaved');
+    renderGrid();
+    scheduleAutoSave();
+    if(!allOn && !row.checkedBy){
+      const inp = el('gridTable').querySelector('input[data-idx="'+idx+'"]');
+      if(inp) inp.focus();          // straight to the name box
+    }
+    return;
+  }
   const chip = e.target.closest('.chip');
   if(!chip) return;
   const idx = +chip.dataset.idx, key = chip.dataset.item;
